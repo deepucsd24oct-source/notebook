@@ -96,7 +96,7 @@ export function ArchiveTrashView({ mode, onOpenNote }: ArchiveTrashViewProps) {
                       n.id,
                       mode === 'archive'
                         ? { archived: false }
-                        : { deleted: false, deletedAt: undefined }
+                        : { deleted: false, deletedAt: '' }
                     );
                     showToast('Note restored');
                   }}

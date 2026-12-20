@@ -466,42 +466,51 @@ export function VoiceNotesView({ onOpenNote }: { onOpenNote: (note: Note) => voi
   const handleUploadAudio = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const key = safeId('voice');
-    await saveMediaData(key, file);
-    persistUpdate((prev) => [
-      {
-        id: safeId('vr'),
-        title: file.name.replace(/\.[^.]+$/, '').slice(0, 80) || `Audio ${prev.length + 1}`,
-        mediaKey: key,
-        durationSec: 0,
-        transcript: '',
-        createdAt: new Date().toISOString(),
-      },
-      ...prev,
-    ]);
-    e.target.value = '';
-    showToast('Audio file added');
+    try {
+      const key = safeId('voice');
+      await saveMediaData(key, file);
+      persistUpdate((prev) => [
+        {
+          id: safeId('vr'),
+          title: file.name.replace(/\.[^.]+$/, '').slice(0, 80) || `Audio ${prev.length + 1}`,
+          mediaKey: key,
+          durationSec: 0,
+          transcript: '',
+          createdAt: new Date().toISOString(),
+        },
+        ...prev,
+      ]);
+      showToast('Audio file added');
+    } catch {
+      showToast('Could not add audio file. Please try again.');
+    } finally {
+      e.target.value = '';
+    }
   };
 
   const saveAsNote = async (item: VoiceItem) => {
-    const note = await createNote({
-      title: item.title,
-      content: `<p>${(item.transcript || 'Voice recording attached.').replace(/\n/g, '<br/>')}</p>`,
-      noteType: 'voice',
-      attachments: [
-        {
-          id: safeId('att'),
-          name: `${item.title}.webm`,
-          type: 'audio',
-          mediaKey: item.mediaKey,
-          durationSec: item.durationSec,
-          ocrText: item.transcript,
-          createdAt: item.createdAt,
-        },
-      ],
-    });
-    showToast('Saved audio as note');
-    onOpenNote(note);
+    try {
+      const note = await createNote({
+        title: item.title,
+        content: `<p>${(item.transcript || 'Voice recording attached.').replace(/\n/g, '<br/>')}</p>`,
+        noteType: 'voice',
+        attachments: [
+          {
+            id: safeId('att'),
+            name: `${item.title}.webm`,
+            type: 'audio',
+            mediaKey: item.mediaKey,
+            durationSec: item.durationSec,
+            ocrText: item.transcript,
+            createdAt: item.createdAt,
+          },
+        ],
+      });
+      showToast('Saved audio as note');
+      onOpenNote(note);
+    } catch {
+      showToast('Saved locally; could not sync voice note to cloud.');
+    }
   };
 
   return (

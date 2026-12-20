@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 interface ModalProps {
@@ -36,7 +37,7 @@ export function Modal({
     };
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || typeof document === 'undefined') return null;
 
   const sizeClass =
     size === 'sm'
@@ -47,9 +48,9 @@ export function Modal({
           ? 'md:max-w-5xl'
           : 'md:max-w-xl';
 
-  return (
+  return createPortal(
     <div
-      className={`fixed inset-0 z-50 flex ${
+      className={`fixed inset-0 z-[80] flex ${
         sheetOnMobile ? 'items-end md:items-center' : 'items-center'
       } justify-center md:p-6`}
       style={{ backgroundColor: 'var(--overlay-scrim)' }}
@@ -61,8 +62,8 @@ export function Modal({
       aria-label={title || 'Dialog'}
     >
       <div
-        className={`nb-surface w-full ${sizeClass} ${
-          sheetOnMobile ? 'rounded-t-3xl md:rounded-2xl max-h-[92vh]' : 'rounded-2xl max-h-[90vh]'
+        className={`w-full bg-[#FFFFFF] dark:bg-[#013237] text-[#013237] dark:text-[#EAF9E7] border border-[#C0E6BA]/70 dark:border-[#4CA771]/55 ${sizeClass} ${
+          sheetOnMobile ? 'rounded-t-3xl md:rounded-2xl max-h-[88dvh] md:max-h-[90dvh]' : 'rounded-2xl max-h-[88dvh]'
         } flex flex-col overflow-hidden nb-sheet-in`}
         style={{ boxShadow: 'var(--shadow-card)' }}
       >
@@ -87,11 +88,14 @@ export function Modal({
             </div>
           </div>
         )}
-        <div className="overflow-y-auto flex-1 px-5 py-4">{children}</div>
+        <div className={`overflow-y-auto overscroll-contain flex-1 px-5 py-4 ${footer ? '' : 'pb-safe'}`}>
+          {children}
+        </div>
         {footer && (
-          <div className="px-5 py-3.5 border-t shrink-0 bg-inherit">{footer}</div>
+          <div className="px-5 py-3.5 border-t shrink-0 bg-inherit pb-safe">{footer}</div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

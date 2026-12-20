@@ -1,44 +1,46 @@
 import React, { useState } from 'react';
-import { ArrowRight, Lock, Mail, User } from 'lucide-react';
+import { AlertCircle, ArrowRight, Loader2, Lock, Mail, User } from 'lucide-react';
 import { useNotebook } from '../../context/NotebookContext';
+import { getFriendlyAuthError } from '../../lib/firebase';
 import { BrandMark } from '../ui/BrandMark';
 import calmHeroImg from '../../assets/images/character_calm_hero_1797757538466.jpg';
 
 type AuthMode = 'signin' | 'signup' | 'forgot';
 
 export function AuthScreen() {
-  const { loginWithGoogle, loginWithEmail, signupWithEmail, resetPassword, enterGuestMode } = useNotebook();
+  const {
+    loginWithGoogle,
+    loginWithEmail,
+    signupWithEmail,
+    resetPassword,
+    enterGuestMode,
+    authError,
+    clearAuthError,
+  } = useNotebook();
   const [mode, setMode] = useState<AuthMode>('signin');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
-  const friendlyError = (err: unknown): string => {
-    const msg = err instanceof Error ? err.message : String(err);
-    if (msg.includes('operation-not-allowed')) {
-      return 'Email/password sign-in is not yet enabled in Firebase Console. Use Google Sign-In or Guest mode, or enable Email/Password under Authentication → Sign-in method.';
-    }
-    if (msg.includes('popup-closed-by-user')) return 'Sign-in window was closed before completing.';
-    if (msg.includes('invalid-credential') || msg.includes('wrong-password')) return 'Incorrect email or password.';
-    if (msg.includes('email-already-in-use')) return 'An account already exists for this email.';
-    if (msg.includes('weak-password')) return 'Password must be at least 6 characters.';
-    if (msg.includes('invalid-email')) return 'Please enter a valid email address.';
-    return msg;
-  };
+  const visibleError = error || authError;
 
   const handleGoogle = async () => {
     setError(null);
     setInfo(null);
+    clearAuthError();
     setBusy(true);
+    setGoogleBusy(true);
     try {
       await loginWithGoogle();
     } catch (err) {
-      setError(friendlyError(err));
+      setError(getFriendlyAuthError(err, 'google'));
     } finally {
       setBusy(false);
+      setGoogleBusy(false);
     }
   };
 
@@ -46,6 +48,7 @@ export function AuthScreen() {
     e.preventDefault();
     setError(null);
     setInfo(null);
+    clearAuthError();
     if (!email.trim()) {
       setError('Email address is required.');
       return;
@@ -72,7 +75,7 @@ export function AuthScreen() {
         await loginWithEmail(email, password);
       }
     } catch (err) {
-      setError(friendlyError(err));
+      setError(getFriendlyAuthError(err, 'email'));
     } finally {
       setBusy(false);
     }
@@ -149,13 +152,17 @@ export function AuthScreen() {
             onClick={handleGoogle}
             className="nb-btn-primary w-full min-h-[48px] rounded-full text-sm font-semibold flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-60"
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                fill="currentColor"
-                d="M21.8 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.5c-.2 1.2-.9 2.3-2 3v2.5h3.2c1.9-1.7 3.1-4.3 3.1-7.4zM12 22c2.7 0 5-.9 6.7-2.4l-3.2-2.5c-.9.6-2.1 1-3.5 1-2.7 0-4.9-1.8-5.7-4.2H3v2.6C4.7 19.9 8.1 22 12 22zM6.3 13.9c-.2-.6-.3-1.2-.3-1.9s.1-1.3.3-1.9V7.5H3C2.4 8.9 2 10.4 2 12s.4 3.1 1 4.5l3.3-2.6zM12 5.9c1.5 0 2.8.5 3.9 1.5l2.9-2.9C17 2.9 14.7 2 12 2 8.1 2 4.7 4.1 3 7.5l3.3 2.6c.8-2.4 3-4.2 5.7-4.2z"
-              />
-            </svg>
-            <span>Continue with Google</span>
+            {googleBusy ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="currentColor"
+                  d="M21.8 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.5c-.2 1.2-.9 2.3-2 3v2.5h3.2c1.9-1.7 3.1-4.3 3.1-7.4zM12 22c2.7 0 5-.9 6.7-2.4l-3.2-2.5c-.9.6-2.1 1-3.5 1-2.7 0-4.9-1.8-5.7-4.2H3v2.6C4.7 19.9 8.1 22 12 22zM6.3 13.9c-.2-.6-.3-1.2-.3-1.9s.1-1.3.3-1.9V7.5H3C2.4 8.9 2 10.4 2 12s.4 3.1 1 4.5l3.3-2.6zM12 5.9c1.5 0 2.8.5 3.9 1.5l2.9-2.9C17 2.9 14.7 2 12 2 8.1 2 4.7 4.1 3 7.5l3.3 2.6c.8-2.4 3-4.2 5.7-4.2z"
+                />
+              </svg>
+            )}
+            <span>{googleBusy ? 'Signing in...' : 'Continue with Google'}</span>
           </button>
 
           <div className="flex items-center gap-3 text-xs opacity-55">
@@ -205,9 +212,13 @@ export function AuthScreen() {
               </div>
             )}
 
-            {error && (
-              <div className="p-3 rounded-2xl border border-[#4CA771]/50 bg-[#EAF9E7] text-[#013237] dark:bg-[#013237] dark:text-[#EAF9E7] text-xs leading-relaxed">
-                {error}
+            {visibleError && (
+              <div
+                role="alert"
+                className="p-3 rounded-2xl border border-[#4CA771]/50 bg-[#EAF9E7] text-[#013237] dark:bg-[#013237] dark:text-[#EAF9E7] text-xs leading-relaxed flex items-start gap-2"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#4CA771] dark:text-[#C0E6BA]" />
+                <span>{visibleError}</span>
               </div>
             )}
             {info && (
@@ -240,6 +251,7 @@ export function AuthScreen() {
                   onClick={() => {
                     setError(null);
                     setInfo(null);
+                    clearAuthError();
                     setMode('signup');
                   }}
                   className="text-[#4CA771] dark:text-[#C0E6BA] font-medium hover:underline underline-offset-4 cursor-pointer min-h-[36px]"
@@ -251,6 +263,7 @@ export function AuthScreen() {
                   onClick={() => {
                     setError(null);
                     setInfo(null);
+                    clearAuthError();
                     setMode('forgot');
                   }}
                   className="opacity-75 hover:opacity-100 hover:underline underline-offset-4 cursor-pointer min-h-[36px]"
@@ -264,6 +277,7 @@ export function AuthScreen() {
                 onClick={() => {
                   setError(null);
                   setInfo(null);
+                  clearAuthError();
                   setMode('signin');
                 }}
                 className="text-[#4CA771] dark:text-[#C0E6BA] font-medium hover:underline underline-offset-4 cursor-pointer min-h-[36px]"

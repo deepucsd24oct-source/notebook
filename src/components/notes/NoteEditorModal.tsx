@@ -173,30 +173,37 @@ export function NoteEditorModal({ note, onClose }: NoteEditorModalProps) {
     }
   }, [note]);
 
-  const commitSave = async (withVersion = false) => {
-    if (!note) return;
+  const commitSave = async (withVersion = false): Promise<boolean> => {
+    if (!note) return false;
     const html = sanitizeHtmlBasic(editorRef.current?.innerHTML || '');
     setSavedLabel('Saving...');
-    await updateNote(
-      note.id,
-      {
-        title,
-        content: html,
-        color,
-        folder,
-        labels,
-        pinned,
-        archived,
-        isPrivate,
-        attachments,
-        locationName: locationName.trim() || undefined,
-        locationLat,
-        locationLng,
-        arrivalReminder,
-      },
-      withVersion
-    );
-    setSavedLabel(`Saved ${formatDisplayDateTime(new Date().toISOString())}`);
+    try {
+      await updateNote(
+        note.id,
+        {
+          title,
+          content: html,
+          color,
+          folder,
+          labels,
+          pinned,
+          archived,
+          isPrivate,
+          attachments,
+          locationName: locationName.trim() || undefined,
+          locationLat,
+          locationLng,
+          arrivalReminder,
+        },
+        withVersion
+      );
+      setSavedLabel(`Saved ${formatDisplayDateTime(new Date().toISOString())}`);
+      return true;
+    } catch {
+      setSavedLabel('Saved locally');
+      showToast('Could not sync note to cloud; changes remain saved locally.');
+      return false;
+    }
   };
 
   const scheduleSave = () => {
@@ -312,12 +319,20 @@ export function NoteEditorModal({ note, onClose }: NoteEditorModalProps) {
       try {
         await navigator.share({ title: title || 'Note', text: plain });
         return;
-      } catch {
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
         // fallback to clipboard
       }
     }
-    await navigator.clipboard?.writeText(plain);
-    showToast('Note copied to clipboard');
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error('Clipboard unavailable');
+      }
+      await navigator.clipboard.writeText(plain);
+      showToast('Note copied to clipboard');
+    } catch {
+      showToast('Sharing is unavailable here. Use Export to download this note.');
+    }
   };
 
   const handleCloseAndSave = async () => {
@@ -350,9 +365,9 @@ export function NoteEditorModal({ note, onClose }: NoteEditorModalProps) {
             type="button"
             title="Save version snapshot"
             aria-label="Save note"
-            onClick={() => {
-              commitSave(true);
-              showToast('Note saved');
+            onClick={async () => {
+              const ok = await commitSave(true);
+              if (ok) showToast('Note saved');
             }}
             className="min-h-[38px] min-w-[38px] rounded-xl flex items-center justify-center hover:bg-[#C0E6BA]/50 dark:hover:bg-[#4CA771]/25 cursor-pointer"
           >
@@ -448,8 +463,12 @@ export function NoteEditorModal({ note, onClose }: NoteEditorModalProps) {
               onClick={async () => {
                 const next = !archived;
                 setArchived(next);
-                await updateNote(note.id, { archived: next });
-                showToast(next ? 'Archived note' : 'Unarchived note');
+                try {
+                  await updateNote(note.id, { archived: next });
+                  showToast(next ? 'Archived note' : 'Unarchived note');
+                } catch {
+                  showToast('Archived locally; cloud sync pending.');
+                }
                 onClose();
               }}
               aria-label="Archive note"
@@ -460,8 +479,12 @@ export function NoteEditorModal({ note, onClose }: NoteEditorModalProps) {
             <button
               type="button"
               onClick={async () => {
-                await updateNote(note.id, { deleted: true, deletedAt: new Date().toISOString() });
-                showToast('Moved to Recently Deleted');
+                try {
+                  await updateNote(note.id, { deleted: true, deletedAt: new Date().toISOString() });
+                  showToast('Moved to Recently Deleted');
+                } catch {
+                  showToast('Deleted locally; cloud sync pending.');
+                }
                 onClose();
               }}
               aria-label="Delete note"
@@ -684,6 +707,16 @@ export function NoteEditorModal({ note, onClose }: NoteEditorModalProps) {
               className="w-24 bg-transparent border-b px-1 py-1 text-xs focus:outline-none placeholder:opacity-50"
               style={{ borderColor: palettePair.border, color: palettePair.primary }}
             />
+            {labelInput.trim() && (
+              <button
+                type="button"
+                onClick={handleAddLabel}
+                className="px-2 py-0.5 rounded-md border text-[11px] font-medium cursor-pointer"
+                style={{ borderColor: palettePair.border, color: palettePair.primary }}
+              >
+                Add
+              </button>
+            )}
           </div>
         </div>
 

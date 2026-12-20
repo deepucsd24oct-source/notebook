@@ -139,35 +139,46 @@ export function DrawingView({ onOpenNote }: { onOpenNote: (note: Note) => void }
   const handleExportPNG = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const a = document.createElement('a');
-    a.href = canvas.toDataURL('image/png');
-    a.download = `${drawingTitle.replace(/[^a-zA-Z0-9_-]/g, '_') || 'sketch'}.png`;
-    a.click();
+    try {
+      const a = document.createElement('a');
+      a.href = canvas.toDataURL('image/png');
+      a.download = `${drawingTitle.replace(/[^a-zA-Z0-9_-]/g, '_') || 'sketch'}.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast('Drawing exported as PNG');
+    } catch {
+      showToast('Could not export PNG from this browser.');
+    }
   };
 
   const handleSaveToNote = async () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const dataUrl = canvas.toDataURL('image/png');
-    const key = safeId('drw');
-    await saveMediaData(key, dataUrl);
-    const note = await createNote({
-      title: drawingTitle.trim() || 'Drawing',
-      content: '<p>Handwritten drawing attached.</p>',
-      noteType: 'drawing',
-      color: canvasBg,
-      attachments: [
-        {
-          id: safeId('att'),
-          name: `${drawingTitle || 'drawing'}.png`,
-          type: 'drawing',
-          mediaKey: key,
-          createdAt: new Date().toISOString(),
-        },
-      ],
-    });
-    showToast('Drawing saved to Notes');
-    onOpenNote(note);
+    try {
+      const dataUrl = canvas.toDataURL('image/png');
+      const key = safeId('drw');
+      await saveMediaData(key, dataUrl);
+      const note = await createNote({
+        title: drawingTitle.trim() || 'Drawing',
+        content: '<p>Handwritten drawing attached.</p>',
+        noteType: 'drawing',
+        color: canvasBg,
+        attachments: [
+          {
+            id: safeId('att'),
+            name: `${drawingTitle || 'drawing'}.png`,
+            type: 'drawing',
+            mediaKey: key,
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      });
+      showToast('Drawing saved to Notes');
+      onOpenNote(note);
+    } catch {
+      showToast('Could not save drawing. Please try again.');
+    }
   };
 
   return (

@@ -1,8 +1,10 @@
 import React, { useRef, useState } from 'react';
 import {
+  AlertCircle,
   Bell,
   Cloud,
   Download,
+  Loader2,
   Lock,
   LogOut,
   Moon,
@@ -14,8 +16,10 @@ import {
   User,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react';
 import { useNotebook } from '../../context/NotebookContext';
+import { getFriendlyAuthError } from '../../lib/firebase';
 import { downloadTextFile, formatDisplayDateTime, hashPin, todayISO } from '../../lib/utils';
 import {
   DeviceNotifPermission,
@@ -31,6 +35,8 @@ export function SettingsView() {
     user,
     isGuest,
     isCloudSynced,
+    authError,
+    clearAuthError,
     prefs,
     updatePrefs,
     syncState,
@@ -49,9 +55,40 @@ export function SettingsView() {
   const [pinDraft, setPinDraft] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
   const [confirmDeleteAcct, setConfirmDeleteAcct] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [localAuthError, setLocalAuthError] = useState<string | null>(null);
   const [notifPerm, setNotifPerm] = useState<DeviceNotifPermission>(() => getNotificationPermission());
   const importRef = useRef<HTMLInputElement>(null);
   const soundEnabled = prefs.reminderSound !== false;
+  const displayedAuthError = localAuthError || authError;
+  const avatarUrl = user?.photoURL || prefs.photoUrl;
+
+  const handleGoogleSignIn = async () => {
+    setLocalAuthError(null);
+    clearAuthError();
+    setAuthBusy(true);
+    try {
+      await loginWithGoogle();
+    } catch (err) {
+      setLocalAuthError(getFriendlyAuthError(err, 'google'));
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    setLocalAuthError(null);
+    clearAuthError();
+    setAuthBusy(true);
+    try {
+      await signOutUser();
+    } catch (err) {
+      setLocalAuthError(getFriendlyAuthError(err, 'google'));
+    } finally {
+      setAuthBusy(false);
+    }
+  };
 
   const handleEnableNotifications = async () => {
     const res = await requestDeviceNotificationPermission();
@@ -84,15 +121,30 @@ export function SettingsView() {
     showToast(ok ? 'Test notification sent' : 'Could not dispatch system notification');
   };
 
+  const handleSyncNow = async () => {
+    setSyncBusy(true);
+    try {
+      await manualSyncNow();
+    } catch {
+      showToast('Cloud sync failed. Check your connection and try again.');
+    } finally {
+      setSyncBusy(false);
+    }
+  };
+
   const handleEnablePin = async () => {
     if (!/^\d{4}$/.test(pinDraft)) {
       showToast('Enter exactly 4 digits');
       return;
     }
-    const hashed = await hashPin(pinDraft);
-    updatePrefs({ pinEnabled: true, pinHash: hashed });
-    setPinDraft('');
-    showToast('App lock PIN enabled');
+    try {
+      const hashed = await hashPin(pinDraft);
+      updatePrefs({ pinEnabled: true, pinHash: hashed });
+      setPinDraft('');
+      showToast('App lock PIN enabled');
+    } catch {
+      showToast('Could not enable PIN lock in this browser.');
+    }
   };
 
   const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -120,15 +172,15 @@ export function SettingsView() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-12 h-12 rounded-2xl bg-[#C0E6BA] text-[#013237] flex items-center justify-center overflow-hidden shrink-0">
-              {prefs.photoUrl ? (
-                <img src={prefs.photoUrl} alt="Profile" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+              {avatarUrl ? (
+                <img src={avatarUrl} alt="Profile" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
               ) : (
                 <User className="w-5 h-5" />
               )}
             </div>
             <div className="min-w-0">
               <div className="font-semibold text-sm truncate">
-                {user ? user.displayName || prefs.name || 'Account' : isGuest ? 'Guest Workspace' : 'Local User'}
+                {user ? user.displayName || prefs.name || 'Google Account' : isGuest ? 'Guest Workspace' : 'Local User'}
               </div>
               <div className="text-xs opacity-70 truncate">
                 {user ? user.email : 'Offline local storage only'}
@@ -139,22 +191,57 @@ export function SettingsView() {
           {user ? (
             <button
               type="button"
-              onClick={signOutUser}
-              className="nb-btn-secondary min-h-[40px] px-4 rounded-xl text-xs font-semibold flex items-center gap-2 cursor-pointer"
+              disabled={authBusy}
+              onClick={handleSignOut}
+              className="nb-btn-secondary min-h-[40px] px-4 rounded-xl text-xs font-semibold flex items-center gap-2 cursor-pointer disabled:opacity-60"
             >
-              <LogOut className="w-4 h-4" />
-              <span>Sign Out</span>
+              {authBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogOut className="w-4 h-4" />}
+              <span>{authBusy ? 'Signing out...' : 'Sign Out'}</span>
             </button>
           ) : (
             <button
               type="button"
-              onClick={loginWithGoogle}
-              className="nb-btn-primary min-h-[40px] px-4 rounded-xl text-xs font-semibold cursor-pointer"
+              disabled={authBusy}
+              onClick={handleGoogleSignIn}
+              className="nb-btn-primary min-h-[40px] px-4 rounded-xl text-xs font-semibold flex items-center gap-2 cursor-pointer disabled:opacity-60"
             >
-              Sign in with Google
+              {authBusy ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fill="currentColor"
+                    d="M21.8 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.5c-.2 1.2-.9 2.3-2 3v2.5h3.2c1.9-1.7 3.1-4.3 3.1-7.4zM12 22c2.7 0 5-.9 6.7-2.4l-3.2-2.5c-.9.6-2.1 1-3.5 1-2.7 0-4.9-1.8-5.7-4.2H3v2.6C4.7 19.9 8.1 22 12 22zM6.3 13.9c-.2-.6-.3-1.2-.3-1.9s.1-1.3.3-1.9V7.5H3C2.4 8.9 2 10.4 2 12s.4 3.1 1 4.5l3.3-2.6zM12 5.9c1.5 0 2.8.5 3.9 1.5l2.9-2.9C17 2.9 14.7 2 12 2 8.1 2 4.7 4.1 3 7.5l3.3 2.6c.8-2.4 3-4.2 5.7-4.2z"
+                  />
+                </svg>
+              )}
+              <span>{authBusy ? 'Signing in...' : 'Sign in with Google'}</span>
             </button>
           )}
         </div>
+
+        {displayedAuthError && (
+          <div
+            role="alert"
+            className="p-3 rounded-2xl border border-[#4CA771]/50 bg-[#EAF9E7] text-[#013237] dark:bg-[#013237] dark:text-[#EAF9E7] text-xs leading-relaxed flex items-start justify-between gap-2"
+          >
+            <div className="flex items-start gap-2 min-w-0">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#4CA771] dark:text-[#C0E6BA]" />
+              <span className="break-words">{displayedAuthError}</span>
+            </div>
+            <button
+              type="button"
+              aria-label="Dismiss error"
+              onClick={() => {
+                setLocalAuthError(null);
+                clearAuthError();
+              }}
+              className="opacity-70 hover:opacity-100 cursor-pointer shrink-0 p-0.5"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
 
         <div className="grid sm:grid-cols-2 gap-3 pt-2 border-t">
           <div className="space-y-1">
@@ -273,11 +360,12 @@ export function SettingsView() {
           </div>
           <button
             type="button"
-            onClick={manualSyncNow}
-            className="nb-btn-secondary min-h-[40px] px-4 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            disabled={syncBusy}
+            onClick={handleSyncNow}
+            className="nb-btn-secondary min-h-[40px] px-4 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
           >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Sync Now</span>
+            <RefreshCw className={`w-3.5 h-3.5 ${syncBusy ? 'animate-spin' : ''}`} />
+            <span>{syncBusy ? 'Syncing...' : 'Sync Now'}</span>
           </button>
         </div>
 

@@ -196,50 +196,69 @@ export function ScannerView({ onOpenNote }: { onOpenNote: (note: Note) => void }
 
   const handleSaveAsNote = async () => {
     if (!selected || !canvasRef.current) return;
-    const processedUrl = canvasRef.current.toDataURL('image/jpeg', 0.86);
-    const key = safeId('img');
-    await saveMediaData(key, processedUrl);
-    const textBody = [selected.description, selected.extractedText].filter(Boolean).join('\n\n');
-    const note = await createNote({
-      title: selected.name.replace(/\.[^.]+$/, '') || 'Scanned Document',
-      content: `<p>${(textBody || 'Scanned image attached.').replace(/\n/g, '<br/>')}</p>`,
-      noteType: selected.filter === 'original' ? 'image' : 'scan',
-      attachments: [
-        {
-          id: safeId('att'),
-          name: selected.name,
-          type: selected.filter === 'original' ? 'image' : 'scan',
-          mediaKey: key,
-          ocrText: selected.extractedText,
-          createdAt: new Date().toISOString(),
-        },
-      ],
-    });
-    showToast('Saved to Notes');
-    onOpenNote(note);
+    try {
+      const processedUrl = canvasRef.current.toDataURL('image/jpeg', 0.86);
+      const key = safeId('img');
+      await saveMediaData(key, processedUrl);
+      const textBody = [selected.description, selected.extractedText].filter(Boolean).join('\n\n');
+      const note = await createNote({
+        title: selected.name.replace(/\.[^.]+$/, '') || 'Scanned Document',
+        content: `<p>${(textBody || 'Scanned image attached.').replace(/\n/g, '<br/>')}</p>`,
+        noteType: selected.filter === 'original' ? 'image' : 'scan',
+        attachments: [
+          {
+            id: safeId('att'),
+            name: selected.name,
+            type: selected.filter === 'original' ? 'image' : 'scan',
+            mediaKey: key,
+            ocrText: selected.extractedText,
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      });
+      showToast('Saved to Notes');
+      onOpenNote(note);
+    } catch {
+      showToast('Could not save scanned document. Please try again.');
+    }
   };
 
   const handleExportPDF = () => {
     if (!canvasRef.current) return;
-    const dataUrl = canvasRef.current.toDataURL('image/jpeg', 0.92);
-    const iframe = document.createElement('iframe');
-    iframe.style.position = 'fixed';
-    iframe.style.right = '0';
-    iframe.style.bottom = '0';
-    iframe.style.width = '0';
-    iframe.style.height = '0';
-    iframe.style.border = '0';
-    document.body.appendChild(iframe);
-    const doc = iframe.contentWindow?.document;
-    if (doc) {
+    try {
+      const dataUrl = canvasRef.current.toDataURL('image/jpeg', 0.92);
+      const iframe = document.createElement('iframe');
+      iframe.style.position = 'fixed';
+      iframe.style.right = '0';
+      iframe.style.bottom = '0';
+      iframe.style.width = '1px';
+      iframe.style.height = '1px';
+      iframe.style.opacity = '0';
+      iframe.style.border = '0';
+      document.body.appendChild(iframe);
+      const doc = iframe.contentWindow?.document;
+      if (!doc) {
+        document.body.removeChild(iframe);
+        showToast('Print preview is unavailable in this browser.');
+        return;
+      }
       doc.open();
-      doc.write(`<html><head><title>${selected?.name || 'Document'}</title></head><body style="margin:0;text-align:center;"><img src="${dataUrl}" style="max-width:100%;height:auto;" /><p style="font-family:sans-serif;text-align:left;padding:16px;">${(selected?.extractedText || '').replace(/\n/g, '<br/>')}</p></body></html>`);
+      doc.write(`<html><head><title>${(selected?.name || 'Document').replace(/[<>&"]/g, '')}</title></head><body style="margin:0;text-align:center;"><img src="${dataUrl}" style="max-width:100%;height:auto;" /><p style="font-family:sans-serif;text-align:left;padding:16px;">${(selected?.extractedText || '').replace(/[<>&]/g, '').replace(/\n/g, '<br/>')}</p></body></html>`);
       doc.close();
       iframe.contentWindow?.focus();
       setTimeout(() => {
-        iframe.contentWindow?.print();
-        setTimeout(() => document.body.removeChild(iframe), 500);
+        try {
+          iframe.contentWindow?.print();
+        } catch {
+          showToast('Print dialog was blocked by this browser.');
+        } finally {
+          setTimeout(() => {
+            if (iframe.parentNode) document.body.removeChild(iframe);
+          }, 800);
+        }
       }, 250);
+    } catch {
+      showToast('Could not prepare PDF export.');
     }
   };
 

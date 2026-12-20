@@ -20,13 +20,18 @@ import {
   auth,
   db,
   googleProvider,
+  setPersistence,
+  browserLocalPersistence,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   sendPasswordResetEmail,
   sendEmailVerification,
   firebaseSignOut,
   updateProfile,
+  getFriendlyAuthError,
   handleFirestoreError,
   OperationType,
 } from '../lib/firebase';
@@ -164,6 +169,8 @@ interface NotebookContextValue {
   user: User | null;
   isGuest: boolean;
   isCloudSynced: boolean;
+  authError: string | null;
+  clearAuthError: () => void;
   onboarded: boolean;
   completeOnboarding: () => void;
   enterGuestMode: () => void;
@@ -253,6 +260,7 @@ export function NotebookProvider({ children }: { children: React.ReactNode }) {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [isGuest, setIsGuest] = useState<boolean>(() => readJson(GUEST_MODE_KEY, false));
+  const [authError, setAuthError] = useState<string | null>(null);
   const [onboarded, setOnboarded] = useState<boolean>(() => readJson(ONBOARDING_KEY, false));
   const [prefs, setPrefs] = useState<UserPrefs>(() => {
     const saved = readJson<Partial<UserPrefs>>(PREFS_KEY, {});
@@ -338,12 +346,40 @@ export function NotebookProvider({ children }: { children: React.ReactNode }) {
     };
   }, [isCloudSynced]);
 
-  // Auth listener
+  // Auth listener + redirect result resolution
   useEffect(() => {
+    let active = true;
+
+    getRedirectResult(auth)
+      .then((result) => {
+        if (!active || !result?.user) return;
+        const fbUser = result.user;
+        setUser(fbUser);
+        setAuthError(null);
+        setIsGuest(false);
+        writeJson(GUEST_MODE_KEY, false);
+        setPrefs((prev) => ({
+          ...prev,
+          name: prev.name || fbUser.displayName || '',
+          email: fbUser.email || prev.email,
+          photoUrl: fbUser.photoURL || prev.photoUrl,
+        }));
+        showToast('Signed in with Google');
+      })
+      .catch((err) => {
+        if (!active) return;
+        const friendly = getFriendlyAuthError(err, 'google');
+        console.error('Google redirect sign-in failed:', err);
+        setAuthError(friendly);
+        showToast(friendly);
+      });
+
     const unsub = onAuthStateChanged(auth, (fbUser) => {
+      if (!active) return;
       setUser(fbUser);
       setAuthReady(true);
       if (fbUser) {
+        setAuthError(null);
         setIsGuest(false);
         writeJson(GUEST_MODE_KEY, false);
         setPrefs((prev) => ({
@@ -354,8 +390,12 @@ export function NotebookProvider({ children }: { children: React.ReactNode }) {
         }));
       }
     });
-    return unsub;
-  }, []);
+
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [showToast]);
 
   // Firestore real-time listeners when authenticated & email verified
   useEffect(() => {
@@ -680,20 +720,65 @@ export function NotebookProvider({ children }: { children: React.ReactNode }) {
     writeJson(GUEST_MODE_KEY, true);
   }, []);
 
+  const clearAuthError = useCallback(() => {
+    setAuthError(null);
+  }, []);
+
   const loginWithGoogle = useCallback(async () => {
-    await signInWithPopup(auth, googleProvider);
-    setIsGuest(false);
-    writeJson(GUEST_MODE_KEY, false);
-    showToast('Signed in with Google');
+    setAuthError(null);
+    try {
+      await setPersistence(auth, browserLocalPersistence).catch(() => {});
+      const result = await signInWithPopup(auth, googleProvider);
+      if (result?.user) {
+        const fbUser = result.user;
+        setUser(fbUser);
+        setIsGuest(false);
+        writeJson(GUEST_MODE_KEY, false);
+        setPrefs((prev) => ({
+          ...prev,
+          name: prev.name || fbUser.displayName || '',
+          email: fbUser.email || prev.email,
+          photoUrl: fbUser.photoURL || prev.photoUrl,
+        }));
+        showToast('Signed in with Google');
+      }
+    } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code)
+          : '';
+      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+        try {
+          showToast('Popup blocked — redirecting to Google Sign-In...');
+          await signInWithRedirect(auth, googleProvider);
+          return;
+        } catch (redirectErr) {
+          const redirectMsg = getFriendlyAuthError(redirectErr, 'google');
+          console.error('Google redirect fallback failed:', redirectErr);
+          setAuthError(redirectMsg);
+          showToast(redirectMsg);
+          throw new Error(redirectMsg);
+        }
+      }
+      const friendly = getFriendlyAuthError(err, 'google');
+      console.error('Google Sign-In failed:', code || err);
+      setAuthError(friendly);
+      showToast(friendly);
+      throw new Error(friendly);
+    }
   }, [showToast]);
 
   const loginWithEmail = useCallback(async (email: string, password: string) => {
+    setAuthError(null);
+    await setPersistence(auth, browserLocalPersistence).catch(() => {});
     await signInWithEmailAndPassword(auth, email.trim(), password);
     setIsGuest(false);
     writeJson(GUEST_MODE_KEY, false);
   }, []);
 
   const signupWithEmail = useCallback(async (name: string, email: string, password: string) => {
+    setAuthError(null);
+    await setPersistence(auth, browserLocalPersistence).catch(() => {});
     const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
     if (name.trim()) {
       await updateProfile(cred.user, { displayName: name.trim() });
@@ -720,6 +805,7 @@ export function NotebookProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOutUser = useCallback(async () => {
+    setAuthError(null);
     await firebaseSignOut(auth);
     setIsGuest(false);
     writeJson(GUEST_MODE_KEY, false);
@@ -1756,6 +1842,8 @@ export function NotebookProvider({ children }: { children: React.ReactNode }) {
         user,
         isGuest,
         isCloudSynced,
+        authError,
+        clearAuthError,
         onboarded,
         completeOnboarding,
         enterGuestMode,

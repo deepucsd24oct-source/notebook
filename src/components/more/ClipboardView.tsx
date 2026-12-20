@@ -116,8 +116,15 @@ export function ClipboardView({ onOpenNote }: { onOpenNote: (note: Note) => void
                 <button
                   type="button"
                   onClick={async () => {
-                    await navigator.clipboard?.writeText(c.content);
-                    showToast('Copied to clipboard');
+                    try {
+                      if (!navigator.clipboard?.writeText) {
+                        throw new Error('Clipboard unavailable');
+                      }
+                      await navigator.clipboard.writeText(c.content);
+                      showToast('Copied to clipboard');
+                    } catch {
+                      showToast('Copy blocked in this browser. Select the text and copy manually.');
+                    }
                   }}
                   className="nb-btn-secondary min-h-[36px] px-3 rounded-lg flex items-center gap-1.5 cursor-pointer"
                 >

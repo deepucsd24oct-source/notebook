@@ -87,8 +87,9 @@ export function AppShell({
   onQuickCreate,
   children,
 }: AppShellProps) {
-  const { prefs, updatePrefs, user, isCloudSynced, toast, refreshVerification } = useNotebook();
+  const { prefs, updatePrefs, user, isCloudSynced, toast, showToast, refreshVerification } = useNotebook();
   const [quickOpen, setQuickOpen] = useState(false);
+  const [checkingVerify, setCheckingVerify] = useState(false);
 
   const toggleTheme = () => {
     updatePrefs({ theme: prefs.theme === 'dark' ? 'light' : 'dark' });
@@ -208,10 +209,25 @@ export function AppShell({
             <span>Verify your email ({user.email}) to activate cloud sync. Your notes stay saved locally meanwhile.</span>
             <button
               type="button"
-              onClick={() => refreshVerification()}
-              className="underline underline-offset-4 font-semibold cursor-pointer"
+              disabled={checkingVerify}
+              onClick={async () => {
+                setCheckingVerify(true);
+                try {
+                  const ok = await refreshVerification();
+                  showToast(
+                    ok
+                      ? 'Email verified! Cloud sync is active.'
+                      : 'Not verified yet — click the link sent to your email and try again.'
+                  );
+                } catch {
+                  showToast('Could not check verification status. Please try again.');
+                } finally {
+                  setCheckingVerify(false);
+                }
+              }}
+              className="underline underline-offset-4 font-semibold cursor-pointer disabled:opacity-60"
             >
-              I verified my email
+              {checkingVerify ? 'Checking...' : 'I verified my email'}
             </button>
           </div>
         )}

@@ -132,8 +132,9 @@ export function HomeDashboard({
           <button
             type="button"
             onClick={() => setCustomizeOpen(true)}
+            title="Customize dashboard"
             aria-label="Customize dashboard"
-            className="nb-surface min-h-[42px] min-w-[42px] rounded-full flex items-center justify-center cursor-pointer"
+            className="relative z-10 nb-surface min-h-[42px] min-w-[42px] rounded-full flex items-center justify-center cursor-pointer touch-manipulation"
           >
             <SlidersHorizontal className="w-4 h-4" />
           </button>
