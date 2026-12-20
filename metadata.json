@@ -1,0 +1,6 @@
+{
+  "name": "NOTEBOOK",
+  "description": "Your Life. Your Notes. Your Space. Personal workspace for notes, checklists, reminders, expenses, habits, voice notes, drawing, and daily timelines.",
+  "requestFramePermissions": ["microphone", "camera", "geolocation"],
+  "majorCapabilities": []
+}

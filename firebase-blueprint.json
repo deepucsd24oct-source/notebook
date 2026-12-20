@@ -1,0 +1,251 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile and workspace preferences stored per user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "photoUrl": { "type": "string", "maxLength": 1000 },
+        "theme": { "type": "string", "enum": ["dark", "light"] },
+        "monthlyBudget": { "type": "number" },
+        "retentionDays": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "theme", "createdAt", "updatedAt"]
+    },
+    "Note": {
+      "title": "Note",
+      "description": "Personal note document supporting rich text, checklists, voice, drawing, images, and journal entries.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "content": { "type": "string", "maxLength": 200000 },
+        "plainText": { "type": "string", "maxLength": 200000 },
+        "noteType": { "type": "string", "enum": ["text", "checklist", "voice", "drawing", "image", "journal", "scan"] },
+        "color": { "type": "string", "enum": ["#06141B", "#11212D", "#253745", "#4A5C6A", "#9BA8AB", "#CCD0CF"] },
+        "folder": { "type": "string", "maxLength": 80 },
+        "labels": { "type": "array" },
+        "pinned": { "type": "boolean" },
+        "archived": { "type": "boolean" },
+        "deleted": { "type": "boolean" },
+        "deletedAt": { "type": "string", "maxLength": 40 },
+        "isPrivate": { "type": "boolean" },
+        "locationName": { "type": "string", "maxLength": 200 },
+        "locationLat": { "type": "number" },
+        "locationLng": { "type": "number" },
+        "arrivalReminder": { "type": "boolean" },
+        "attachmentsCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "content", "noteType", "color", "pinned", "archived", "deleted", "isPrivate", "createdAt", "updatedAt"]
+    },
+    "NoteVersion": {
+      "title": "NoteVersion",
+      "description": "Historical snapshot of a note revision.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "noteId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "content": { "type": "string", "maxLength": 200000 },
+        "savedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "noteId", "title", "content", "savedAt"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "Actionable task or checklist item with priority, due date, and subtasks.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "noteId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "priority": { "type": "string", "enum": ["low", "medium", "high", "urgent"] },
+        "dueDate": { "type": "string", "maxLength": 40 },
+        "reminderTime": { "type": "string", "maxLength": 40 },
+        "completed": { "type": "boolean" },
+        "orderIndex": { "type": "number" },
+        "labels": { "type": "array" },
+        "subtasksCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "priority", "completed", "orderIndex", "createdAt", "updatedAt"]
+    },
+    "Reminder": {
+      "title": "Reminder",
+      "description": "Scheduled reminder optionally linked to a note.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "noteId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "reminderDate": { "type": "string", "maxLength": 20 },
+        "reminderTime": { "type": "string", "maxLength": 16 },
+        "repeatType": { "type": "string", "enum": ["none", "daily", "weekly", "monthly"] },
+        "status": { "type": "string", "enum": ["pending", "completed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "reminderDate", "reminderTime", "repeatType", "status", "createdAt", "updatedAt"]
+    },
+    "InboxItem": {
+      "title": "InboxItem",
+      "description": "Universal Smart Capture Inbox entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "content": { "type": "string", "minLength": 1, "maxLength": 20000 },
+        "itemType": { "type": "string", "enum": ["text", "link", "image", "voice", "document", "screenshot", "thought", "idea"] },
+        "suggestedCategory": { "type": "string", "maxLength": 60 },
+        "suggestedTags": { "type": "array" },
+        "linkUrl": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "content", "itemType", "suggestedCategory", "createdAt"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Personal expense entry with category and payment method.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "amount": { "type": "number" },
+        "category": { "type": "string", "enum": ["Food", "Shopping", "Travel", "Education", "Bills", "Entertainment", "Health", "Other"] },
+        "paymentMethod": { "type": "string", "enum": ["Cash", "Card", "UPI", "Bank Transfer", "Other"] },
+        "date": { "type": "string", "maxLength": 20 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "amount", "category", "paymentMethod", "date", "createdAt", "updatedAt"]
+    },
+    "Habit": {
+      "title": "Habit",
+      "description": "Daily or weekly habit definition.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "frequency": { "type": "string", "enum": ["daily", "weekdays", "weekly"] },
+        "reminderTime": { "type": "string", "maxLength": 16 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "frequency", "createdAt", "updatedAt"]
+    },
+    "HabitRecord": {
+      "title": "HabitRecord",
+      "description": "Daily completion record for a habit.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "habitId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 20 },
+        "completed": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "habitId", "date", "completed", "updatedAt"]
+    },
+    "Activity": {
+      "title": "Activity",
+      "description": "Chronological activity log entry for the Daily Memory Timeline.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "activityType": { "type": "string", "enum": ["note", "task", "photo", "voice", "reminder", "journal", "expense", "habit", "drawing"] },
+        "referenceId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 240 },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "activityType", "referenceId", "title", "timestamp"]
+    },
+    "Template": {
+      "title": "Template",
+      "description": "User-created custom note template.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "category": { "type": "string", "enum": ["Personal", "Education", "Professional", "Finance", "Lifestyle"] },
+        "description": { "type": "string", "maxLength": 400 },
+        "content": { "type": "string", "maxLength": 50000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "category", "content", "createdAt", "updatedAt"]
+    },
+    "ClipItem": {
+      "title": "ClipItem",
+      "description": "User-saved universal clipboard snippet or link.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 140 },
+        "content": { "type": "string", "minLength": 1, "maxLength": 20000 },
+        "clipType": { "type": "string", "enum": ["text", "link", "snippet"] },
+        "labels": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "content", "clipType", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and preferences document."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/Note" },
+      "description": "User's private notes collection."
+    },
+    "/users/{userId}/notes/{noteId}/versions/{versionId}": {
+      "schema": { "$ref": "#/entities/NoteVersion" },
+      "description": "Revision history for a specific note."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/Task" },
+      "description": "User's private tasks and checklists."
+    },
+    "/users/{userId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/Reminder" },
+      "description": "User's scheduled reminders."
+    },
+    "/users/{userId}/inbox/{itemId}": {
+      "schema": { "$ref": "#/entities/InboxItem" },
+      "description": "User's smart capture inbox items."
+    },
+    "/users/{userId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "User's personal expenses."
+    },
+    "/users/{userId}/habits/{habitId}": {
+      "schema": { "$ref": "#/entities/Habit" },
+      "description": "User's tracked habits."
+    },
+    "/users/{userId}/habitRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/HabitRecord" },
+      "description": "Daily habit completion records."
+    },
+    "/users/{userId}/activity/{activityId}": {
+      "schema": { "$ref": "#/entities/Activity" },
+      "description": "Chronological timeline activity records."
+    },
+    "/users/{userId}/templates/{templateId}": {
+      "schema": { "$ref": "#/entities/Template" },
+      "description": "User's custom note templates."
+    },
+    "/users/{userId}/clipboard/{clipId}": {
+      "schema": { "$ref": "#/entities/ClipItem" },
+      "description": "User's saved universal clipboard snippets."
+    }
+  }
+}
